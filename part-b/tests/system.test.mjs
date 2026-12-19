@@ -203,3 +203,51 @@ test('CSV quotes formulas, HTML escapes input, PDF page count is correct',async(
   assert.equal(vm.runInNewContext("esc('<demo>')",ctx),'&lt;demo&gt;');
   assert.match(await ctx.pdfPages([new Uint8Array(),new Uint8Array()]).text(),/Count 2/);
 });
+
+test('Notices use Malaysia dates and stay stable across reloads and midnight',async()=>{
+  const d=openDB();
+  try{
+    const at=async t=>(await handle(new Request(origin+'/api/state'),{DB:d},t)).json();
+    const t=Date.UTC(2026,11,19,16,3);
+    const a=await at(t);
+    assert.equal(a.now,'2026-12-20T00:03');
+    assert.equal(a.notices.length,5);
+    assert.equal(a.notices.find(n=>n.id==='N004').start,'2026-12-20');
+    assert.deepEqual((await at(t+86400000)).notices,a.notices);
+    assert.ok(a.notices.every(n=>n.state==='Published'));
+  }finally{d.close();}
+});
+test('Staff publication, withdrawal and stale notice writes obey role and version checks',async()=>{
+  await org.login();await a.login();await reviewer.login();
+  const sample={...(await org.state()).notices[0],title:'Sample detour near the hall',state:'Draft'};
+  delete sample.id;
+  await guest.call('notice',sample,401);
+  await a.call('notice',sample,403);
+  await reviewer.call('notice',sample,403);
+  for(const invalid of [{end:'2024-01-01'},{zone:'other'},{severity:'Bad'},{state:'Live'},{start:'2026-02-30'}]){
+    await org.call('notice',{...sample,...invalid},400);
+  }
+  const {id}=await org.call('notice',sample);
+  const find=async c=>(await c.state()).notices.find(n=>n.id===id);
+  assert.equal((await find(org)).state,'Draft');
+  for(const c of [guest,a,reviewer])assert.equal(await find(c),undefined);
+  const update={...sample,id,state:'Published',version:1};
+  await org.call('notice',update);
+  assert.equal((await find(guest)).version,2);
+  await org.call('notice',{...update,title:'Stale edit'},409);
+  assert.equal((await find(a)).title,sample.title);
+  await org.call('notice',{...update,version:2,state:'Draft'});
+  assert.equal(await find(guest),undefined);
+});
+test('Only published notices for a map area count, with inclusive start and end dates',()=>{
+  const ctx={window:{MutiaraData:{zones:[]}},document:{querySelector:()=>null}};
+  for(const f of ['portal','notices'])vm.runInNewContext(readFileSync('web/'+f+'.js','utf8'),ctx);
+  const n={zone:'bayan',state:'Published',start:'2027-01-01',end:'2027-01-03'};
+  ctx.sample=n;
+  vm.runInNewContext("state={now:'2027-01-01T12:00',notices:[sample,{...sample,state:'Draft'},{...sample,zone:'town'}]}",ctx);
+  assert.equal(ctx.areaNotices('bayan').length,1);
+  assert.equal(ctx.noticePhase(n),'Active');
+  assert.equal(ctx.noticePhase(n,n.end),'Active');
+  assert.equal(ctx.noticePhase(n,'2026-12-31'),'Upcoming');
+  assert.equal(ctx.noticePhase(n,'2027-01-04'),'Archived');
+});

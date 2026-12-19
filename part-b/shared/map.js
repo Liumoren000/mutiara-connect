@@ -26,11 +26,11 @@
         map=L.map(canvas,{scrollWheelZoom:false,keyboard:true,zoomControl:true}).setView([5.36,100.30],12);
         const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
         let loaded=false;tiles.on('tileload',()=>{loaded=true;status.textContent='Real street map · drag to explore; use + / − to zoom. Markers are approximate neighbourhood centres.'});tiles.on('tileerror',()=>{if(!loaded)status.textContent='Map tiles are unavailable. Check your connection or open the area map below.'});
-        const colors={Low:'#4f794d',Moderate:'#9b792c',High:'#a75636'};
+        const colors={None:'#56696d',Low:'#4f794d',Moderate:'#9b792c',High:'#a75636'};
         zones.forEach((z,i)=>{
           const html=`<span class="geo-pin" style="background:${colors[z.impact]}">${i+1}</span>`;
-          const marker=L.marker([z.lat,z.lon],{title:z.name+' — '+z.impact+' demo impact',alt:'Select '+z.name,keyboard:true,icon:L.divIcon({className:'geo-marker',html,iconSize:[34,34],iconAnchor:[17,17]})}).addTo(map);
-          const popup=document.createElement('div');const heading=document.createElement('strong');heading.textContent=z.name;popup.appendChild(heading);const note=document.createElement('p');note.textContent=z.status+' · '+z.impact+' impact (demonstration). Approximate area centre.';popup.appendChild(note);const link=document.createElement('a');link.href='#feedback/'+z.id;link.textContent='Report a concern →';popup.appendChild(link);marker.bindPopup(popup);marker.on('click',()=>onSelect(z.id,false));markers.set(z.id,marker);
+          const marker=L.marker([z.lat,z.lon],{title:z.name+' — '+(z.impact==='None'?'No active notice':z.impact+' demo impact'),alt:'Select '+z.name,keyboard:true,icon:L.divIcon({className:'geo-marker',html,iconSize:[34,34],iconAnchor:[17,17]})}).addTo(map);
+          const popup=document.createElement('div');const heading=document.createElement('strong');heading.textContent=z.name;popup.appendChild(heading);const note=document.createElement('p');note.textContent=z.status+(z.impact==='None'?'':' · '+z.impact+' impact')+' (demonstration). Approximate area centre.';popup.appendChild(note);const link=document.createElement('a');link.href='#feedback/'+z.id;link.textContent='Report a concern';popup.appendChild(link);marker.bindPopup(popup);marker.on('click',()=>onSelect(z.id,false));markers.set(z.id,marker);
         });
         fallback.hidden=true;filter(visible);select(current,false);map.invalidateSize();status.textContent='Loading real street tiles… You can select an area from the list.';
       }catch{if(map){map.remove();map=null}canvas.hidden=true;fallback.hidden=false;status.textContent='Real street map shown in embedded mode. Use the area list to change neighbourhood.'}

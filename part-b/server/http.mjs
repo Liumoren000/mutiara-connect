@@ -66,6 +66,7 @@ async function handle(request, env, now=Date.now()) {
       await db.prepare('DELETE FROM sessions WHERE digest=?').bind(digest).run();
       return answer({ok:true},200,{'Set-Cookie':cookie('',local)});
     }
+    if (action==='notice') return answer(await writeNotice(db,user,body,now));
     return answer(await mutate(db,user,action,body,now));
   } catch(error) {
     if (error.status) return answer({error:error.message},error.status);

@@ -67,8 +67,10 @@ async function listEvents(db, staff) {
 }
 async function dashboard(db, user, local, now) {
   await seed(db,now);
+  await seedNotices(db,now);
   const admin = user?.role==='Organizer', reviewer = user?.role==='Reviewer';
   const data = {local, now:myTime(now), events:await listEvents(db,admin)};
+  data.notices=await rows(db,'SELECT * FROM notices '+(admin?'':"WHERE state='Published' ")+'ORDER BY updated DESC,id');
   if (!user) {
     data.events = data.events.map(({taskCount,done,attended,score,...event}) => event);
     return data;

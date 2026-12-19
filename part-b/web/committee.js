@@ -29,7 +29,7 @@ function edit(id) {
 function team() {
   main.innerHTML=title('ACCESS CONTROL','Member roles','Reviewers can assess meetings and export aggregate data. Changing a role signs the member out.')+
     '<div class="stack">'+(state.members.map((m,i)=>`<article class="card row">
-    <div><b>${esc(m.name)}</b><p class="meta">${state.local?'Demo profile':'Member '+esc(m.id.slice(-10))}</p></div>${badge(m.role)}
+    <div><b>${esc(m.name)}</b><p class="meta">${'Member '+esc(m.id.slice(-10))}</p></div>${badge(m.role)}
     ${m.role==='Organizer'?'':`<button class="secondary" data-role="${i}">Make ${m.role==='Reviewer'?'participant':'reviewer'}</button>`}</article>`).join('')||
     empty('Ask a participant to sign in before assigning reviewer access.'))+'</div>';
   document.querySelectorAll('[data-role]').forEach(btn=>btn.onclick=()=>{

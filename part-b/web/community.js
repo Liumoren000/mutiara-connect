@@ -7,34 +7,6 @@ function home() {
     <section class="card spaced"><h2>Project information</h2><p>For official information visit <a class="text-link" href="https://laluanmutiara.mymrt.com.my/lrt-mutiara-line/" target="_blank" rel="noreferrer">MRT Corp</a>. This academic simulation uses illustrative works and events. Its accounts and feedback are separate from any public authority.</p>
     <a class="text-link" href="#updates">Explore construction updates</a></section>`;
 }
-function updates(id) {
-  const n=D.notices.find(n=>n.id===id);
-  if(n) {
-    main.innerHTML=title(n.type,n.title,n.area+' · '+format(n.start,false)+' – '+format(n.end,false)+' · '+n.hours)+
-      `<article class="card"><p>${esc(n.details)}</p>${[['Road diversion',n.diversion],['Pedestrian access',n.pedestrian],['Business access',n.access]].map(([h,p])=>`<h3>${h}</h3><p>${esc(p)}</p>`).join('')}
-      <div class="actions">${button('map/'+n.zone,'View map') }${button('feedback/'+n.zone,'Report an issue',true)}${button('updates','All notices',true)}</div></article>`;
-    return;
-  }
-  main.innerHTML=title('NEIGHBOURHOODS','Construction updates','Explore sample access arrangements by date. These notices are fictional.')+
-    `<div class="filters finder"><input type="search" id="query" placeholder="Search notices" aria-label="Search notices">
-    <select id="notice-zone" aria-label="Area">${chooseOptions([['','All areas'],...areaChoices],id)}</select>
-    <select id="category" aria-label="Type">${chooseOptions([['','All types'],...new Set(D.notices.map(x=>x.type))])}</select>
-    <label>Assess on <input type="date" id="date" value="2026-11-05"></label>
-    <select aria-label="Status" id="phase">${chooseOptions([['','All statuses'],'Upcoming','Active','Archived'])}</select>
-    <select aria-label="Sort" id="sort">${chooseOptions(['Newest','Earliest start','Highest impact'])}</select>
-    <button class="secondary" id="clear">Reset</button></div><div class="stack" id="notices"></div>`;
-  function draw() {
-    const date=$('#date').value,phase=n=>n.start>date?'Upcoming':n.end<date?'Archived':'Active';
-    const list=D.notices.filter(n=>(!$('#notice-zone').value||n.zone===$('#notice-zone').value)
-      && (!$('#phase').value||phase(n)===$('#phase').value)&&(!$('#category').value||n.type===$('#category').value)
-      && (n.title+n.area+n.summary).toLowerCase().includes($('#query').value.toLowerCase().trim()));
-    const rank={High:3,Moderate:2,Low:1};
-    if($('#sort').value==='Highest impact')list.sort((a,b)=>rank[b.severity]-rank[a.severity]);
-    if($('#sort').value==='Earliest start')list.sort((a,b)=>a.start.localeCompare(b.start));
-    $('#notices').innerHTML=list.map(n=>`<a class="card" href="#updates/${n.id}">${badge(n.type)} ${badge(phase(n))}<h2>${esc(n.title)}</h2><p>${n.area} · ${format(n.start,false)} – ${format(n.end,false)}</p>${esc(n.summary)}</a>`).join('')||empty('No matching notices.');
-  }
-  $('.filters').oninput=draw;$('#clear').onclick=()=>updates();draw();
-}
 let draft;
 function feedback(zone) {
   const data=draft||{};

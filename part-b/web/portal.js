@@ -71,7 +71,8 @@ const dateTile=raw=>`<span class="date-tile"><strong>${Number(raw.slice(8,10))}<
 function availability(e) {
   if(e.state==='Draft') return 'Draft';
   if(e.starts<=state.now || e.state==='Closed') return 'Closed';
-  return e.booked>=e.capacity?'Full':(e.capacity-e.booked)+' seats left';
+  const left=e.capacity-e.booked;
+  return left<=0?'Full':left===1?'1 seat left':left+' seats left';
 }
 function eventCard(e) {
   const pass=passFor(e.id);
@@ -82,7 +83,7 @@ function eventCard(e) {
     ${badge(label,pass?'reserved':/Closed|Full/.test(label)?'closure':'')}</a>`;
 }
 function events(zone) {
-  if(zone && D.zones.some(z=>z.id===zone)) filter.zone=zone;
+  if(zone && D.zones.some(z=>z.id===zone)) filter={zone,kind:'',q:''};
   const all=state.events.filter(e=>e.state!=='Draft');
   const upcoming=all.filter(e=>e.starts>state.now && e.state==='Open');
   main.innerHTML=`<section class="event-banner">
