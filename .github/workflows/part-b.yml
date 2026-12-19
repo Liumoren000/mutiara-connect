@@ -1,0 +1,24 @@
+name: Test Mutiara Connect Part B
+on:
+  push:
+    paths: ['part-b/**', '.github/workflows/part-b.yml']
+  pull_request:
+    paths: ['part-b/**', '.github/workflows/part-b.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: part-b
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check client scripts
+        run: for file in web/*.js shared/*.js; do node --check "$file"; done
+      - name: Run server and QR tests
+        run: npm test

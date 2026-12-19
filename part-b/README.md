@@ -1,0 +1,54 @@
+# Mutiara Connect | Community events
+
+[Public HTTPS portal](https://mutiara-community-bowen.supplecoast4.chatgpt.site/) · CMT322, Semester 1 2026/2027
+
+This is a teaching simulation for the Mutiara Line community liaison team. The events, venues, notices and concerns are fictional. Users should enter sample concerns only. No report goes to an authority.
+
+## Run locally
+
+Use Node.js 24 and run the following from the Part B source folder. No package download is needed.
+
+```sh
+npm test
+npm start
+```
+
+Open http://127.0.0.1:4173/ exactly. The loopback server offers four fictional profiles for testing. Only this adapter accepts a profile selection. Never expose this adapter through a tunnel or deploy it as a public server. Its SQLite database is local to this folder. It applies missing migrations on startup and keeps records across restarts.
+
+## Live demonstration
+
+1. Visit the public portal. Users sign in with ChatGPT. The site owner's verified email is configured in the hosted secret ORGANIZER_EMAIL. Other first-time users start as participants. Use separate profiles/devices for the three roles.
+2. Ask the reviewer to sign in once and tell the organizer the member code displayed in the header. Under Manage events, choose Manage roles. Match the code and assign Reviewer. This invalidates prior sessions. The reviewer signs in again.
+3. The organizer creates a future event and opens registration. Visitors can browse by neighbourhood, format or search. Choose a meeting, sign in, register, refresh My passes and save the QR image. A member can cancel before the meeting if the pass was unused.
+4. The organizer selects that meeting under QR check-in. Use the camera, upload the QR image or enter the code. Confirm Check in. Repeat to show duplicate rejection. The rehearsal permits early check-in for a published meeting.
+5. Assign a task, change its column and reload. A reviewer opens the meeting, scores readiness and leaves a recommendation. Use Analytics to compare registration and attendance, then export CSV and PDF.
+6. A member submits sample feedback from a map area. The organizer finds the reference in Track feedback and adds a response. A member can follow up until resolution.
+7. Sign out after use. A server-side session expires after 30 idle minutes or eight hours total. Refresh a protected view to demonstrate invalidation.
+
+## Architecture and deployment
+
+- `web/` contains browser views, hash routing, CSV and PDF generation, and the QR scanner. `shared/` contains Part A map, notices and base styles.
+- `server/http.mjs` handles transport, HTTPS and request policies. `server/session.mjs` handles platform identity and sessions. `server/actions.mjs` validates and persists changes. `server/store.mjs` provides initial scenarios and role-filtered reads.
+- `drizzle/0000_community.sql` defines nine SQLite tables with relational constraints. D1 is bound as DB. Apply future changes in new, ordered migrations.
+- `node build.mjs` packages the same application code into a Worker ES module with an explicit asset list. The Node adapter, local database, tests, credentials and report are excluded from the Worker. The public host supplies the trusted identity headers. A different host must provide verified identity in their place and strip any client-supplied identity headers.
+- `tests/system.test.mjs` exercises the real Worker code against the local SQLite adapter and a loopback HTTP server. These checks use synthetic identities and a controlled clock. The old GitHub Pages site remains the Part A static prototype.
+- The GitHub copy has a portable manifest template in `hosting.example.json`. It contains no live Site identifier. Make a copy at `.openai/hosting.json` with your own Site ID for publishing. Local builds need no Site identity.
+
+## API
+
+GET /api/state returns role-filtered records. GET /api/analytics is limited to reviewers and organizers. POST endpoints under /api/ accept JSON. The browser includes the same-origin check header and a session-specific anti-CSRF token for authenticated changes.
+
+| Operations | Required access |
+| --- | --- |
+| login, logout | Verified identity for login, valid session for logout |
+| register, cancel, concern, follow | Signed-in member, with ownership checks |
+| event, task, task-status, checkin, role, respond | Organizer |
+| review | Reviewer |
+
+Access to published events and the map is public. The organizer sees a roster without raw pass tokens. A reviewer can export totals and see their own notes. Feedback and registration data do not migrate from the Part A browser store.
+
+## Credits
+
+Uses the Leaflet 1.9.4 map and OpenStreetMap contributors' tiles, the MIT QR encoder from Project Nayuki adapted from @rc-component/qrcode 2.0.0, and the Apache 2.0 qrcode-reader 1.0.4 fallback. Licences are in web/vendor. The decoder fallback is legacy software. The camera requires user permission. The reference project page is https://laluanmutiara.mymrt.com.my/lrt-mutiara-line/.
+
+OpenAI ChatGPT and Codex assisted with design, implementation, testing, documentation and sample content. Independent team review and acceptance remain necessary.

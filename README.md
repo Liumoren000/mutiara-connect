@@ -1,4 +1,10 @@
-# Mutiara Connect — CMT322 Part A
+# Mutiara Connect
+
+[Open the live Part B portal](https://mutiara-community-bowen.supplecoast4.chatgpt.site/) or [read its source and setup guide](part-b/README.md). The full-stack edition adds community events, registration, QR check-in, committee logistics, reviews, exports and server-backed feedback.
+
+[Part A on GitHub Pages](https://liumoren000.github.io/mutiara-connect/) remains available separately.
+
+## CMT322 Part A
 
 A complete front-end working simulation for the Penang LRT Mutiara Line community information and feedback platform. The interface and source code use English.
 
@@ -68,7 +74,7 @@ node --check dist/data.js
 node --test tests/core.cjs tests/views.cjs
 ```
 
-19 tests cover validation, storage failures, data integrity, filtering and sorting, secure references, page rendering, internal link destinations, review/confirmation, in-tab draft restoration and the complaint follow-up/status lifecycle. These checks passed. The view tests use a minimal DOM adapter and do not replace real-browser testing. Native browser rendering, clipboard permissions, download behaviour and mobile layout have not been visually verified because the current environment blocked local HTTP preview and file-URL browser access. Deployment was blocked by an unavailable local network proxy. No live URL is claimed.
+19 tests cover validation, storage failures, data integrity, filtering and sorting, secure references, page rendering, internal link destinations, review/confirmation, in-tab draft restoration and the complaint follow-up/status lifecycle. These checks passed. The view tests use a minimal DOM adapter and do not replace real-browser testing. Native browser rendering, clipboard permissions, download behaviour and mobile layout have not been visually verified because the current environment blocked local HTTP preview and file-URL browser access. The Part A deployment now runs on GitHub Pages.
 
 ## Academic acknowledgement
 
