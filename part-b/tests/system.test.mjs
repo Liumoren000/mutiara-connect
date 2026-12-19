@@ -8,25 +8,28 @@ import {openDB,preview} from '../local.mjs';
 const {handle}=await import('../dist/server/index.js');
 const origin='https://mutiara.test';
 const db=openDB();
-const env={DB:db,ORGANIZER_EMAIL:'organizer@example.test'};
+const activation=crypto.randomUUID();
+const setupHash=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(activation))).toString('hex');
+const env={DB:db,OWNER_SETUP_DIGEST:setupHash,PASSWORD_PEPPER:crypto.randomUUID()};
 let now=Date.UTC(2026,11,19,8);
 function client(name,environment=env) {
   const headers={'content-type':'application/json',origin,'x-mutiara':'portal'};
-  if(name) Object.assign(headers,{'oai-authenticated-user-id':name,'oai-authenticated-user-email':name+'@example.test'});
+  const credentials={email:name+'@example.test',password:crypto.randomUUID()};
   async function call(action,body,status=200,extra={}) {
     const req=new Request(origin+'/api/'+action,{method:body?'POST':'GET',headers:{...headers,...extra},body:body?JSON.stringify(body):undefined});
     const res=await handle(req,environment,now);
     const data=await res.json();
     if(status!==null)assert.equal(res.status,status,action+' '+(data.error??''));
-    if(action==='login'&&res.ok){
+    if(['signup','login'].includes(action)&&res.ok){
       const cookie=res.headers.get('set-cookie');
-      assert.match(cookie,/^__Host-mc=.+HttpOnly; SameSite=Lax; Max-Age=28800; Secure/);
+      assert.match(cookie,/^__Host-mc2=.+HttpOnly; SameSite=Lax; Max-Age=28800; Secure/);
       headers.cookie=cookie.split(';')[0];
       headers['x-csrf-token']=(await call('state')).user.csrf;
     }
     return status===null?res.status:data;
   }
-  return {call,headers,state:()=>call('state'),login:()=>call('login',{profile:'Organizer'})};
+  return {call,headers,credentials,state:()=>call('state'),login:()=>call('login',credentials),
+    signup:()=>call('signup',{...credentials,name,role:'Organizer',setup:name==='organizer'?activation:''})};
 }
 const guest=client(),a=client('asha'),b=client('bala'),org=client('organizer'),reviewer=client('review');
 const event={title:'Access survey',kind:'Workshop',venue:'Meeting hall',zone:'town',starts:'2027-04-12T09:00',capacity:1,description:'Discuss street access together.',state:'Draft'};
@@ -41,19 +44,49 @@ test('HTTPS redirect and browser response headers',async()=>{
   assert.match(page.headers.get('content-security-policy'),/object-src 'none'/);
   assert.equal(page.headers.get('cache-control'),'no-store');
 });
-test('Hosted login requires platform identity and ignores requested staff profile',async()=>{
-  await guest.call('login',{profile:'Organizer'},401);
-  await Promise.all([a.login(),b.login(),org.login(),reviewer.login()]);
+test('Registration defaults to participant and an activation code can only be used once',async()=>{
+  db.prepare("INSERT INTO members VALUES('legacy','Earlier owner','Organizer',?)").bind(now).run();
+  db.prepare("INSERT INTO registrations VALUES('first','walk','legacy',?,NULL,NULL)").bind(now).run();
+  await Promise.all([a.signup(),b.signup(),org.signup(),reviewer.signup()]);
   assert.equal((await a.state()).user.role,'Participant');
   assert.equal((await org.state()).user.role,'Organizer');
+  assert.equal((await org.state()).passes[0].event,'walk');
+  await guest.call('signup',{name:'Another',email:'new@example.test',password:crypto.randomUUID(),setup:activation},403);
 });
-test('Reject unauthenticated, unauthorized, mismatched identity and cross-origin writes',async()=>{
+test('Reject repeated addresses, malformed mail, short passwords and incorrect credentials',async()=>{
+  await guest.call('signup',{...a.credentials,email:a.credentials.email.toUpperCase(),name:'Other'},409);
+  await guest.call('signup',{...a.credentials,email:'bad'},400);
+  await guest.call('signup',{...a.credentials,password:'tiny'},400);
+  await guest.call('login',{...a.credentials,password:crypto.randomUUID()},401);
+  await guest.call('login',{...a.credentials,email:'missing@example.test'},401);
+});
+test('Salted password verifier and token digest are separate from account data',async()=>{
+  const row=db.prepare('SELECT * FROM accounts WHERE email=?').bind(a.credentials.email).first();
+  assert.notEqual(row.verifier,a.credentials.password);
+  assert.equal(row.salt.length,32);
+  assert.ok(!JSON.stringify(await a.state()).includes(row.verifier));
+  assert.notEqual(db.prepare('SELECT digest FROM sessions WHERE member=?').bind(row.member).first().digest,a.headers.cookie.split('=')[1]);
+});
+test('Password change revokes every session and refuses the old password',async()=>{
+  const other=client('other');await other.signup();
+  const second=client('other');await second.call('login',other.credentials);
+  const next=crypto.randomUUID();
+  await other.call('password',{current:other.credentials.password,next});
+  assert.ok(!(await second.state()).user);
+  await other.call('login',other.credentials,401);
+  await other.call('login',{email:other.credentials.email,password:next});
+});
+test('Login throttling blocks excess attempts',async()=>{
+  const data={email:'limited@example.test',password:crypto.randomUUID()};
+  for(let i=0;i<10;i++) await guest.call('login',data,401);
+  await guest.call('login',data,429);
+});
+test('Reject unauthenticated, unauthorized, unrecognized cookie and cross-origin writes',async()=>{
   await guest.call('register',{event:'bay'},401);
   await a.call('event',event,403);await a.call('analytics',null,403);
   await a.call('register',{event:'bay'},403,{'x-csrf-token':'wrong'});
   await a.call('register',{event:'bay'},403,{origin:'https://other.test'});
-  const other=client('test');await other.login();
-  assert.ok(!(await other.call('state',null,200,{'oai-authenticated-user-id':'another'})).user);
+  assert.ok(!(await a.call('state',null,200,{cookie:'__Host-mc2=invalid'})).user);
 });
 test('Organizer assigns reviewer and revokes the old session',async()=>{
   const member=(await reviewer.state()).user;
@@ -132,9 +165,9 @@ test('Logout, idle expiry and absolute lifetime invalidate server sessions',asyn
 test('SQLite file survives restart and authorized session is restored',async()=>{
   const folder=mkdtempSync(join(tmpdir(),'mc-'));
   const file=join(folder,'state.sqlite');
-  const runtime={DB:openDB(file)};
+  const runtime={DB:openDB(file),localPreview:false,PASSWORD_PEPPER:crypto.randomUUID()};
   try {
-    const u=client('durable',runtime);await u.login();
+    const u=client('durable',runtime);await u.signup();
     const p=await u.call('register',{event:'bay'});
     runtime.DB.close();runtime.DB=openDB(file);
     assert.equal((await u.state()).passes[0].pass,p.pass);

@@ -51,12 +51,17 @@ async function handle(request, env, now=Date.now()) {
     let body;
     try {body=JSON.parse(raw);} catch {fail(400,'Invalid JSON.');}
     if (!body || Array.isArray(body) || typeof body!=='object') fail(400,'Invalid fields.');
-    if (action==='login') {
-      const value=await startSession(db,request,env,body,now,digest);
+    if (action==='login' || action==='signup') {
+      const id=await authenticate(db,env,request,body,action,now);
+      const value=await startSession(db,id,env,now,digest);
       return answer({ok:true},200,{'Set-Cookie':value});
     }
     requireRole(user);
     if (request.headers.get('x-csrf-token')!==user.csrf) fail(403,'Your session changed. Reload before continuing.');
+    if (action==='password') {
+      await changePassword(db,user,body,now,env);
+      return answer({ok:true},200,{'Set-Cookie':cookie('',local)});
+    }
     if (action==='logout') {
       await db.prepare('DELETE FROM sessions WHERE digest=?').bind(digest).run();
       return answer({ok:true},200,{'Set-Cookie':cookie('',local)});

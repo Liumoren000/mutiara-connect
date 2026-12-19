@@ -85,7 +85,7 @@ async function dashboard(db, user, local, now) {
   }
   if (admin) {
     data.tasks=await rows(db,'SELECT * FROM tasks ORDER BY due,id');
-    data.members=await rows(db,'SELECT id,name,role FROM members WHERE id<>? ORDER BY joined DESC',user.id);
+    data.members=await rows(db,'SELECT id,name,role FROM members WHERE id<>? AND id IN (SELECT member FROM accounts) ORDER BY joined DESC',user.id);
     data.roster=await rows(db,`SELECT r.event,m.name,r.registered,r.attended FROM registrations r
       JOIN members m ON m.id=r.member ORDER BY r.registered DESC`);
     data.reviews=await rows(db,'SELECT r.event,m.name,r.rating,r.note,r.updated FROM reviews r JOIN members m ON m.id=r.member ORDER BY updated DESC');

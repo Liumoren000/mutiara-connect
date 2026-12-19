@@ -10,37 +10,15 @@ const requireRole = (user, ...allowed) => {
 };
 
 function cookie(value, local) {
-  return (local ? 'mc=' : '__Host-mc=') + value + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' +
+  return (local ? 'mc2=' : '__Host-mc2=') + value + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' +
     (value ? lifetime / 1000 : 0) + (local ? '' : '; Secure');
 }
 
-// Hosted identity comes exclusively from the platform. The loopback adapter supplies fixtures.
-async function identity(request, env, fixture) {
-  if (env.localPreview === true) {
-    const names = {Participant:'Asha Lim', Organizer:'Ravi Tan', Reviewer:'Nur Ali', Guest:'Jo Lee'};
-    if (!Object.hasOwn(names, fixture)) fail(400, 'Choose a local test profile.');
-    return {id:'local-' + fixture, name:names[fixture], role:fixture === 'Guest' ? 'Participant' : fixture};
-  }
-  const id = request.headers.get('oai-authenticated-user-id');
-  const email = request.headers.get('oai-authenticated-user-email')?.toLowerCase();
-  if (!id || !email) fail(401, 'Please sign in with ChatGPT.');
-  let name = request.headers.get('oai-authenticated-user-full-name') || 'Community member';
-  if (request.headers.get('oai-authenticated-user-full-name-encoding') === 'percent-encoded-utf-8') {
-    try { name = decodeURIComponent(name); } catch { name = 'Community member'; }
-  }
-  return {id:await hash(id), name:name.slice(0,80), role:email === env.ORGANIZER_EMAIL ? 'Organizer' : 'Participant'};
-}
-
-async function startSession(db, request, env, body, now, previous) {
-  const profile = await identity(request, env, body.profile);
+async function startSession(db, id, env, now, previous) {
   const sid = token(32);
   const csrf = token(24);
   const digest = await hash(sid);
-  const {id, name, role} = profile;
   await db.batch([
-    db.prepare(`INSERT INTO members(id,name,role,joined) VALUES(?,?,?,?)
-      ON CONFLICT(id) DO UPDATE SET name=excluded.name,
-      role=CASE WHEN excluded.role='Organizer' THEN 'Organizer' WHEN members.role='Reviewer' THEN 'Reviewer' ELSE 'Participant' END`).bind(id,name,role,now),
     db.prepare('DELETE FROM sessions WHERE digest=? OR seen<=? OR created<=?').bind(previous, now-idle, now-lifetime),
     db.prepare('INSERT INTO sessions VALUES(?,?,?,?,?)').bind(digest,id,csrf,now,now)
   ]);
@@ -49,15 +27,14 @@ async function startSession(db, request, env, body, now, previous) {
 
 async function session(db, request, env, now) {
   const local = env.localPreview === true;
-  const key = local ? 'mc=' : '__Host-mc=';
+  const key = local ? 'mc2=' : '__Host-mc2=';
   const sid = (request.headers.get('cookie') || '').split(/;\s*/).find(x=>x.startsWith(key))?.slice(key.length);
   if (!sid || !/^[a-f0-9]{64}$/.test(sid)) return {digest:''};
   const digest = await hash(sid);
   const row = await db.prepare(`SELECT m.id,m.name,m.role,s.csrf,s.created,s.seen
-    FROM sessions s JOIN members m ON m.id=s.member WHERE s.digest=?`).bind(digest).first();
+    FROM sessions s JOIN members m ON m.id=s.member JOIN accounts a ON a.member=m.id WHERE s.digest=?`).bind(digest).first();
   if (!row) return {digest};
-  if (now-row.seen >= idle || now-row.created >= lifetime ||
-      (!local && row.id !== await hash(request.headers.get('oai-authenticated-user-id') || ''))) {
+  if (now-row.seen >= idle || now-row.created >= lifetime) {
     await db.prepare('DELETE FROM sessions WHERE digest=?').bind(digest).run();
     return {digest};
   }

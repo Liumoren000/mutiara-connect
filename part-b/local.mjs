@@ -1,3 +1,4 @@
+import {createHash, randomBytes} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {createServer} from 'node:http';
 import {readFileSync,readdirSync} from 'node:fs';
@@ -38,6 +39,10 @@ export function openDB(path=':memory:') {
   };
 }
 export function preview(db) {
+  const code=process.env.LOCAL_SETUP_CODE||randomBytes(18).toString('hex');
+  if (!db.prepare("SELECT id FROM installation WHERE id='organizer-activation-used'").first() && !process.env.NODE_TEST_CONTEXT)
+    console.log('Local-only organizer setup code (expires on restart):',code);
+  const OWNER_SETUP_DIGEST=createHash('sha256').update(code).digest('hex');
   return createServer(async(req,res)=>{
     const base='http://127.0.0.1:'+req.socket.localPort;
     if(req.headers.host!==new URL(base).host){res.writeHead(400);res.end();return;}
@@ -45,7 +50,7 @@ export function preview(db) {
     for await(const chunk of req) chunks.push(chunk);
     const request=new Request(base+req.url,{method:req.method,headers:req.headers,
       body:chunks.length?Buffer.concat(chunks):undefined});
-    const out=await handle(request,{DB:db,localPreview:true});
+    const out=await handle(request,{DB:db,localPreview:true,OWNER_SETUP_DIGEST});
     res.writeHead(out.status,Object.fromEntries(out.headers));
     res.end(Buffer.from(await out.arrayBuffer()));
   });

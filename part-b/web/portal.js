@@ -67,14 +67,6 @@ async function save(action,body,redirect,message) {
 function signinLink(target,label='Sign in to register') {
   return button('login/'+target,label);
 }
-function login() {
-  main.innerHTML=title('MEMBER ACCESS','Sign in','Registration, passes and personal feedback are tied to your account.')+
-    (state.local?`<div class="card"><h2>Local demonstration profiles</h2><p>These sample identities are available on this computer only.</p><div class="actions">
-    ${['Participant','Organizer','Reviewer','Guest'].map(p=>`<button class="primary" data-login="${p}">${p==='Guest'?'Second participant':p}</button>`).join('')}</div></div>`:
-    `<div class="card"><h2>Community account</h2><p>Use ChatGPT to verify your identity. New accounts start as participants. The organizer assigns reviewer access.</p>
-    <a class="button" target="_top" href="/signin-with-chatgpt?return_to=${encodeURIComponent('/?signed=1#'+returnRoute)}">Sign in with ChatGPT</a></div>`);
-  document.querySelectorAll('[data-login]').forEach(b=>b.onclick=()=>save('login',{profile:b.dataset.login},returnRoute||'events','Signed in').catch(e=>toast(e.message)));
-}
 const dateTile=raw=>`<span class="date-tile"><strong>${Number(raw.slice(8,10))}</strong>${format(raw,false).split(' ')[1]}</span>`;
 function availability(e) {
   if(e.state==='Draft') return 'Draft';

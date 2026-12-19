@@ -5,7 +5,8 @@ const links={
   feedback:['Submit feedback',feedback,'write'],tracking:['Track feedback',tracking,'track'],
   committee:['Manage events',committee,'calendar'],edit:['Event editor',edit,'write'],
   tasks:['Committee tasks',tasks,'task'],checkin:['QR check-in',checkin,'qr'],
-  analytics:['Analytics',analytics,'chart'],team:['Member roles',team,'team'],login:['Sign in',login,'team']
+  analytics:['Analytics',analytics,'chart'],team:['Member roles',team,'team'],login:['Sign in',login,'team'],
+  signup:['Create account',signup,'team'],account:['My account',account,'team']
 };
 const icons={
   calendar:'M3 5h18v16H3zM7 3v4M17 3v4M3 10h18M7 15h3M14 15h3',
@@ -31,19 +32,18 @@ function shell(key) {
       return `<a href="#${k}" ${k===active?'class="active" aria-current="page"':''}><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[icon]}"/></svg><span>${name}</span></a>`;
     }).join('');
   }
-  $('nav').innerHTML=group('MEETINGS',['events','passes'])+
+  $('nav').innerHTML=group('MEETINGS',state.user?['events','passes','account']:['events','passes'])+
     (isAdmin()?group('ORGANIZER',['committee','checkin','tasks','analytics']):canReport()?group('REVIEWER',['analytics']):'')+
     group('COMMUNITY',['home','updates','map','feedback','tracking']);
   $('#place').textContent=links[key]?.[0]||'Page unavailable';
   document.title=$('#place').textContent+' | Mutiara Connect';
   $('#account').innerHTML=state.user?`<span class="account-label">${esc(state.user.name)} · ${state.user.role}${state.local?'':' · '+esc(state.user.code)}</span>
-    <button id="logout" class="secondary">Sign out</button>`:signinLink(key==='login'?returnRoute:location.hash.slice(1)||'events','Sign in');
+    <button id="logout" class="secondary">Sign out</button>`:signinLink(['login','signup'].includes(key)?returnRoute:location.hash.slice(1)||'events','Sign in');
   if($('#logout'))$('#logout').onclick=async()=>{
     try{
       await api('logout',{});
       draft=null;main.replaceChildren();
-      if(!state.local) location.assign('/signout-with-chatgpt?return_to=%2F');
-      else if(location.hash==='#events')route();else location.hash='events';
+      if(location.hash==='#events')route();else location.hash='events';
     } catch(err){toast(err.message);}
   };
 }
@@ -56,11 +56,12 @@ async function route() {
   try {
     const fresh=await api('state');
     if(seq!==sequence)return;
+    if(state.user?.code!==fresh.user?.code)draft=null;
     state=fresh;
     if(state.user) sessionTimer=setTimeout(()=>{draft=null;route();},30*60*1000+1000);
-    if(key==='login'&&state.user){location.hash='events';return;}
-    if(key==='login')returnRoute=parts.slice(1).join('/')||'events';
-    if(['passes','feedback','tracking','committee','edit','checkin','tasks','analytics','team'].includes(key)&&!state.user) {
+    if(['login','signup'].includes(key)&&state.user){location.hash='events';return;}
+    if(['login','signup'].includes(key))returnRoute=parts.slice(1).join('/')||'events';
+    if(['account','passes','feedback','tracking','committee','edit','checkin','tasks','analytics','team'].includes(key)&&!state.user) {
       returnRoute=parts.join('/');key='login';
     }
     shell(key);
@@ -79,10 +80,4 @@ $('.skip-link').onclick=ev=>{ev.preventDefault();main.focus();};
 window.addEventListener('hashchange',route);
 window.addEventListener('pagehide',stopCamera);
 window.addEventListener('pageshow',ev=>{if(ev.persisted)route();});
-(async()=>{
-  if(new URLSearchParams(location.search).has('signed')) {
-    history.replaceState(null,'','/'+location.hash);
-    try{await api('login',{});}catch(error){toast(error.message);}
-  }
-  await route();
-})();
+route();
