@@ -50,6 +50,6 @@ Access to published events and the map is public. The organizer sees a roster wi
 
 ## Credits
 
-Uses the Leaflet 1.9.4 map and OpenStreetMap contributors' tiles, the MIT QR encoder from Project Nayuki adapted from @rc-component/qrcode 2.0.0, and the Apache 2.0 qrcode-reader 1.0.4 fallback. Licences are in web/vendor. The decoder fallback is legacy software. The camera requires user permission. The application does not verify email ownership or send password reset links. My account supports changing a known password and revokes all existing sessions. The reference project page is https://laluanmutiara.mymrt.com.my/lrt-mutiara-line/.
+Uses the Leaflet 1.9.4 map and OpenStreetMap contributors' tiles, the MIT QR encoder from Project Nayuki adapted from @rc-component/qrcode 2.0.0, and the Apache 2.0 [jsQR 1.4.0](https://github.com/cozmo/jsQR) fallback. Licences are in web/vendor. Verification includes QR samples that previously failed at specific scales. The camera requires user permission. The application does not verify email ownership or send password reset links. My account supports changing a known password and revokes all existing sessions. The reference project page is https://laluanmutiara.mymrt.com.my/lrt-mutiara-line/.
 
 OpenAI ChatGPT and Codex assisted with design, implementation, testing, documentation and sample content. Independent team review and acceptance remain necessary.

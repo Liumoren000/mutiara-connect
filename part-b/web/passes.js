@@ -55,11 +55,10 @@ async function decodeFrame(source) {
       if(found[0]) return found[0].rawValue;
     } catch { /* Use the bundled decoder when the platform has no QR support. */ }
   }
-  return new Promise((resolve,reject)=>{
-    const reader=new window.QrCode();
-    reader.callback=(error,value)=>error?reject(Error('No QR code found.')):resolve(value.result);
-    reader.decode(ctx.getImageData(0,0,canvas.width,canvas.height));
-  });
+  const image=ctx.getImageData(0,0,canvas.width,canvas.height);
+  const decoded=window.jsQR(image.data,image.width,image.height);
+  if(!decoded)throw Error('No QR code found.');
+  return decoded.data;
 }
 function setupScanner() {
   const video=$('#video'), info=$('#scan-info'), start=$('#camera');

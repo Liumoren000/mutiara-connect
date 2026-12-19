@@ -183,18 +183,32 @@ test('Local adapter serves the UI and real HTTP API only on loopback',async()=>{
     assert.equal((await fetch(base+'/community.sqlite')).status,404);
   } finally{server.close();}
 });
-test('QR encoder and separate decoder round-trip a generated pass',()=>{
+// Exercise the same canvas pixel format as web/passes.js, without native BarcodeDetector.
+function readGenerated(value,unit) {
   const ctx={window:{},Uint8ClampedArray,console};
-  for(const f of ['encoder','reader'])vm.runInNewContext(readFileSync('web/vendor/'+f+'.js','utf8'),ctx);
-  const qr=ctx.window.encodePass(pass),width=(qr.size+8)*8;
+  ctx.self=ctx.window;
+  for(const file of ['vendor/encoder','vendor/reader','passes'])
+    vm.runInNewContext(readFileSync('web/'+file+'.js','utf8'),ctx);
+  const qr=ctx.window.encodePass(value),width=(qr.size+8)*unit;
   const data=new Uint8ClampedArray(width*width*4).fill(255);
   for(let y=0;y<width;y++)for(let x=0;x<width;x++){
     const i=(y*width+x)*4;
-    if(qr.getModule(Math.floor(x/8)-4,Math.floor(y/8)-4))data.fill(0,i,i+3);
+    if(qr.getModule(Math.floor(x/unit)-4,Math.floor(y/unit)-4)){
+      data[i]=16;data[i+1]=46;data[i+2]=38;
+    }
   }
-  const decoder=new ctx.QrCode();
-  let decoded;decoder.callback=(err,value)=>{if(err)throw Error(err);decoded=value.result;};
-  decoder.decode({width,height:width,data});assert.equal(decoded,pass);
+  ctx.document={createElement:()=>({getContext:()=>({
+    drawImage(){},getImageData:()=>({data,width,height:width})
+  })})};
+  return ctx.decodeFrame({width,height:width});
+}
+test('QR encoder and independent decoder round-trip a generated pass',async()=>{
+  assert.equal(await readGenerated(pass,10),pass);
+});
+test('Previously unreadable passes decode at three different image scales',async()=>{
+  for(const value of ['MC-1A3A4BF72E33167F5AA7E805','MC-545EB013C5EB4CA5B17BD89F','MC-29BE73A7982F54B816C52089']){
+    for(const unit of [4,8,10])assert.equal(await readGenerated(value,unit),value);
+  }
 });
 test('CSV quotes formulas, HTML escapes input, PDF page count is correct',async()=>{
   const ctx={window:{MutiaraData:{zones:[]}},document:{querySelector:()=>null},TextEncoder,Blob};
