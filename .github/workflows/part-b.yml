@@ -1,9 +1,9 @@
 name: Test Mutiara Connect Part B
 on:
   push:
-    paths: ['part-b/**', '.github/workflows/part-b.yml']
+    paths: ['part-b/**', 'cloudflare/**', '.github/workflows/part-b.yml']
   pull_request:
-    paths: ['part-b/**', '.github/workflows/part-b.yml']
+    paths: ['part-b/**', 'cloudflare/**', '.github/workflows/part-b.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,3 +22,5 @@ jobs:
         run: for file in web/*.js shared/*.js; do node --check "$file"; done
       - name: Run server and QR tests
         run: npm test
+      - name: Verify workers.dev assets and existing account access
+        run: node --test ../cloudflare/worker.test.mjs

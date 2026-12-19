@@ -1,0 +1,10 @@
+{
+  "name": "mutiara-connect",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-07-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "build": { "command": "node build.mjs", "watch_dir": ["../part-b/web", "../part-b/shared", "_headers"] },
+  "assets": { "directory": "./public" }
+}
