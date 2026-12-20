@@ -1,6 +1,6 @@
 # Mutiara Connect
 
-[Open the live Part B portal](https://mutiara-community-bowen.supplecoast4.chatgpt.site/) or [read its source and setup guide](part-b/README.md). The full-stack edition adds community events, registration, QR check-in, committee logistics, reviews, exports and server-backed feedback.
+[Open the live Part B portal](https://mutiara-connect.tieqi23.workers.dev/) or [read its source and setup guide](part-b/README.md). The full-stack edition adds community events, registration, QR check-in, committee logistics, reviews, exports and server-backed feedback.
 
 [Part A on GitHub Pages](https://liumoren000.github.io/mutiara-connect/) remains available separately.
 

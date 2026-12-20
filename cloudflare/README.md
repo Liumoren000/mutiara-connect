@@ -1,8 +1,14 @@
 # Mutiara Connect on workers.dev
 
-The Worker serves the Part B front end as Cloudflare static assets. The browser uses only relative paths for application requests. A fixed list of API paths connects to the original service, which retains the account verifiers, password secret, session store and all project records. Keep that service running. This deployment creates no new database.
+[Open Mutiara Connect](https://mutiara-connect.tieqi23.workers.dev/) · [Construction map](https://mutiara-connect.tieqi23.workers.dev/#map)
 
-## Build and deploy
+The public deployment bundles the Part B front end into a single Worker. The browser uses only relative paths for application requests. A fixed list of API paths connects to the original service, which retains the account verifiers, password secret, session store and all project records. Keep that service running. This deployment creates no new database.
+
+## Reproduce the dashboard deployment
+
+From the repository root, run `node cloudflare/build-dashboard.mjs` using Node 24. This builds and verifies the public files and combines them with the API handler in `cloudflare/dist/worker.mjs`. For a manual update, paste that file into the Cloudflare editor for `mutiara-connect` and deploy. Keep the generated script on the server. GitHub checks changes but does not publish this Worker automatically.
+
+## Alternative deployment using Workers Static Assets
 
 Use Node 24. From the repository root, check the application and Worker before publishing.
 

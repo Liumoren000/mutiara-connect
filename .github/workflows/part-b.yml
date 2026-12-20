@@ -24,3 +24,5 @@ jobs:
         run: npm test
       - name: Verify workers.dev assets and existing account access
         run: node --test ../cloudflare/worker.test.mjs
+      - name: Build and verify the dashboard deployment
+        run: node ../cloudflare/build-dashboard.mjs

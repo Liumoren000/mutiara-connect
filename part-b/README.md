@@ -1,6 +1,6 @@
 # Mutiara Connect | Community events
 
-[Public HTTPS portal](https://mutiara-community-bowen.supplecoast4.chatgpt.site/) · CMT322, Semester 1 2026/2027
+[Public HTTPS portal](https://mutiara-connect.tieqi23.workers.dev/) · CMT322, Semester 1 2026/2027
 
 This is a teaching simulation for the Mutiara Line community liaison team. The events, venues, notices and concerns are fictional. Users should enter sample concerns only. No report goes to an authority.
 
@@ -14,6 +14,8 @@ npm start
 ```
 
 Open http://127.0.0.1:4173/ exactly. Use Create account. Local organizers enter the one-time code printed in the terminal on first launch under Organizer setup. A restart before activation generates a new local code. Ordinary registration needs no code. Never expose this adapter through a tunnel or deploy it as a public server. Its SQLite database is local to this folder. It applies missing migrations on startup and keeps records across restarts.
+
+The [Cloudflare Worker](../cloudflare/README.md) serves the public interface and forwards API requests to the existing Part B service. Use your usual Mutiara account on the new host. The first visit requires a fresh sign-in.
 
 ## Live demonstration
 
