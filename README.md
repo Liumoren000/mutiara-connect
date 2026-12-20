@@ -135,4 +135,4 @@ For a device check, allow camera access and scan a pass shown on a second screen
 
 The maps use [Leaflet](https://leafletjs.com/) and [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The QR tools use a Project Nayuki encoder adapted from `@rc-component/qrcode` and the [jsQR](https://github.com/cozmo/jsQR) decoder. See the bundled [MIT](part-b/web/vendor/LICENSE) and [Apache 2.0](part-b/web/vendor/COPYING) licences.
 
-OpenAI ChatGPT and Codex assisted with design, implementation, sample content, testing and documentation. See the [Part A acknowledgement](AI_DISCLOSURE.md) and [Part A evaluation checklist](RUBRIC_CHECKLIST.md).
+
