@@ -1,6 +1,6 @@
 # Mutiara Connect
 
-[**Open the live portal**](https://mutiara-connect.tieqi23.workers.dev/) · [Construction map](https://mutiara-connect.tieqi23.workers.dev/#map) · [Sign in](https://mutiara-connect.tieqi23.workers.dev/#login) · [Organizer dashboard](https://mutiara-connect.tieqi23.workers.dev/#committee) · [Part A prototype](https://liumoren000.github.io/mutiara-connect/)
+[**Open the live portal**](https://mutiara-connect.tieqi23.workers.dev/) · [Construction map](https://mutiara-connect.tieqi23.workers.dev/#map) · [Sign in](https://mutiara-connect.tieqi23.workers.dev/#login) · [Organizer dashboard](https://mutiara-connect.tieqi23.workers.dev/#dashboard) · [Part A prototype](https://liumoren000.github.io/mutiara-connect/)
 
 Mutiara Connect helps Penang residents explore how construction along the Mutiara Line could affect their journeys. A resident can start with a road closure, find a nearby community meeting, reserve a seat and follow up with the organizing team.
 
