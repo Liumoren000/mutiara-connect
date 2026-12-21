@@ -25,7 +25,12 @@ async function handle(request, env, now=Date.now()) {
     const action=url.pathname.slice(5);
     const {user,digest}=await session(db,request,env,now);
     if (request.method==='GET') {
-      if (action==='state') return answer(await dashboard(db,user,local,now));
+      if (action==='state') {
+        await prepareWorkshop(db,env,now);
+        const data=await dashboard(db,user,local,now);
+        if(data.user) data.user.mailEnabled=!!(env.RESEND_API_KEY&&env.MAIL_FROM);
+        return answer(data);
+      }
       if (action==='analytics') {
         requireRole(user,'Reviewer','Organizer');
         return answer({events:await listEvents(db,user.role==='Organizer')});
@@ -53,21 +58,34 @@ async function handle(request, env, now=Date.now()) {
     if (!body || Array.isArray(body) || typeof body!=='object') fail(400,'Invalid fields.');
     if (action==='login' || action==='signup') {
       const id=await authenticate(db,env,request,body,action,now);
+      await auditEntry(db,id,action,'',now).run();
       const value=await startSession(db,id,env,now,digest);
       return answer({ok:true},200,{'Set-Cookie':value});
     }
+    if(action==='recover') return answer(await recover(db,env,body,now,request));
     requireRole(user);
     if (request.headers.get('x-csrf-token')!==user.csrf) fail(403,'Your session changed. Reload before continuing.');
     if (action==='password') {
       await changePassword(db,user,body,now,env);
+      await auditEntry(db,user.id,action,'',now).run();
       return answer({ok:true},200,{'Set-Cookie':cookie('',local)});
     }
     if (action==='logout') {
       await db.prepare('DELETE FROM sessions WHERE digest=?').bind(digest).run();
+      await auditEntry(db,user.id,action,'',now).run();
       return answer({ok:true},200,{'Set-Cookie':cookie('',local)});
     }
-    if (action==='notice') return answer(await writeNotice(db,user,body,now));
-    return answer(await mutate(db,user,action,body,now));
+    let result;
+    if(action==='recovery-code') result=await issueRecovery(db,user,body,now,env);
+    else if(action==='verify-email') result=await verifyEmail(db,user,body,now,env);
+    else if(action==='notice') result=await writeNotice(db,user,body,now);
+    else result=await mutate(db,user,action,body,now);
+    if(!(action==='checkin'&&body.preview===true) && !(action==='role'&&body.operation)) {
+      const target=action==='role'?body.id.slice(-10)+' · '+body.role:
+        ['recovery-code','verify-email'].includes(action)?'':result.id || body.event || '';
+      await auditEntry(db,user.id,action,target,now).run();
+    }
+    return answer(result);
   } catch(error) {
     if (error.status) return answer({error:error.message},error.status);
     console.error('Portal request failed',error.name);

@@ -32,7 +32,7 @@ async function session(db, request, env, now) {
   if (!sid || !/^[a-f0-9]{64}$/.test(sid)) return {digest:''};
   const digest = await hash(sid);
   const row = await db.prepare(`SELECT m.id,m.name,m.role,s.csrf,s.created,s.seen
-    FROM sessions s JOIN members m ON m.id=s.member JOIN accounts a ON a.member=m.id WHERE s.digest=?`).bind(digest).first();
+    FROM sessions s JOIN members m ON m.id=s.member JOIN accounts a ON a.member=m.id WHERE s.digest=? AND NOT EXISTS(SELECT 1 FROM member_controls WHERE member=m.id AND paused=1)`).bind(digest).first();
   if (!row) return {digest};
   if (now-row.seen >= idle || now-row.created >= lifetime) {
     await db.prepare('DELETE FROM sessions WHERE digest=?').bind(digest).run();

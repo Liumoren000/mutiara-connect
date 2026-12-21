@@ -37,9 +37,9 @@ function passes(id) {
   };
 }
 
-let camera, frameTimer;
+let camera, frameTimer, scanGeneration=0;
 function stopCamera() {
-  clearTimeout(frameTimer);
+  ++scanGeneration;clearTimeout(frameTimer);
   camera?.getTracks().forEach(track=>track.stop());camera=null;
 }
 async function decodeFrame(source) {
@@ -60,36 +60,52 @@ async function decodeFrame(source) {
   if(!decoded)throw Error('No QR code found.');
   return decoded.data;
 }
-function setupScanner() {
-  const video=$('#video'), info=$('#scan-info'), start=$('#camera');
-  const finish=value=>{
-    if(!video.isConnected) return;
-    stopCamera();video.hidden=true;start.textContent='Start camera';
-    if(!/^MC-[0-9A-F]{24}$/.test(value)){info.textContent='This is not a Mutiara pass.';return;}
-    $('#checkin').elements.pass.value=value;
-    info.textContent='QR code read. Confirm the meeting and select Check in.';
-  };
-  async function scan() {
-    if(!camera||!video.isConnected)return;
-    try{const code=await decodeFrame(video);if(camera)finish(code);}
-    catch{frameTimer=setTimeout(scan,450);}
+function setupScanner(invalidate=()=>{}) {
+  const video=$('#video'),info=$('#scan-info'),start=$('#camera'),upload=$('#upload');
+  const field=$('#checkin').elements.pass;
+  let starting=false;
+  function reset(clear=true) {
+    stopCamera(); starting=false; video.hidden=true;video.srcObject=null;start.textContent='Start camera';
+    if(clear)field.value='';
+    invalidate();info.textContent='';
+    return scanGeneration;
   }
+  const current=seq=>seq===scanGeneration&&video.isConnected;
+  function finish(value,seq) {
+    if(!current(seq))return;
+    reset();
+    if(!/^MC-[0-9A-F]{24}$/.test(value)){info.textContent='This is not a Mutiara pass.';return;}
+    field.value=value;
+    info.textContent='QR code read. Verify the pass to see the participant and meeting.';
+  }
+  async function scan(seq) {
+    if(!current(seq)||!camera)return;
+    try {finish(await decodeFrame(video),seq);}
+    catch {if(current(seq))frameTimer=setTimeout(()=>scan(seq),450);}
+  }
+  field.oninput=()=>reset(false);
   start.onclick=async()=>{
-    if(camera){stopCamera();video.hidden=true;start.textContent='Start camera';return;}
+    const stop=starting||camera,seq=reset();
+    if(stop)return;
+    starting=true;start.textContent='Stop camera';
     try {
       const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
-      if(!video.isConnected){stream.getTracks().forEach(t=>t.stop());return;}
+      if(!current(seq)){stream.getTracks().forEach(t=>t.stop());return;}
       camera=stream;video.hidden=false;video.srcObject=stream;await video.play();
-      start.textContent='Stop camera';info.textContent='Hold a pass in front of the camera.';scan();
-    }catch{stopCamera();info.textContent='Camera unavailable. Upload the QR image or paste the code.';}
+      if(!current(seq))return;
+      info.textContent='Hold a pass in front of the camera.';scan(seq);
+    }catch{if(current(seq)){reset();info.textContent='Camera unavailable. Upload the QR image or paste the code.';}}
   };
-  $('#upload').onchange=async ev=>{
-    const file=ev.target.files[0];if(!file)return;
+  upload.onclick=upload.oncancel=()=>reset();
+  upload.onchange=async ev=>{
+    const seq=reset(),file=ev.target.files[0];if(!file)return;
+    ev.target.value='';
     let image;
     try {
       if(file.size>8000000)throw Error();
-      image=await createImageBitmap(file);finish(await decodeFrame(image));
-    }catch{info.textContent='Use a clear QR image under 8 MB or enter the code manually.';}
-    finally{image?.close();ev.target.value='';}
+      image=await createImageBitmap(file);
+      if(current(seq))finish(await decodeFrame(image),seq);
+    }catch{if(current(seq))info.textContent='Use a clear QR image under 8 MB or enter the code manually.';}
+    finally{image?.close();}
   };
 }

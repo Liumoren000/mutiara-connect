@@ -2,7 +2,7 @@
 const backend = 'https://mutiara-community-bowen.supplecoast4.chatgpt.site';
 const reads = new Set(['/api/state', '/api/analytics']);
 const writes = new Set([
-  'signup', 'login', 'logout', 'password', 'event', 'notice', 'register',
+  'signup', 'login', 'logout', 'password', 'recovery-code', 'recover', 'verify-email', 'event', 'notice', 'register',
   'cancel', 'checkin', 'task', 'task-status', 'role', 'review', 'concern', 'follow', 'respond'
 ].map(action => '/api/' + action));
 const sessionActions = new Set(['/api/login','/api/signup','/api/logout','/api/password']);

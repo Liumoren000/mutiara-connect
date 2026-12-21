@@ -41,10 +41,10 @@ async function authenticate(db,env,request,body,action,now) {
   const ip=request.headers.get('cf-connecting-ip');
   if(ip) await throttle(db,'ip:'+ip,now,80);
   const bucket=await throttle(db,'account:'+email,now,10);
-  const existing=await db.prepare('SELECT * FROM accounts WHERE email=?').bind(email).first();
+  const existing=await db.prepare('SELECT a.*,c.paused FROM accounts a LEFT JOIN member_controls c ON c.member=a.member WHERE a.email=?').bind(email).first();
   if(action==='login') {
     const verifier=await passwordKey(env,password,existing?.salt??token(),existing?.iterations??rounds);
-    if(!existing || !equalLengthSecret(verifier,existing.verifier))
+    if(!existing || existing.paused || !equalLengthSecret(verifier,existing.verifier))
       fail(401,'Email or password is incorrect.');
     await db.prepare('DELETE FROM login_limits WHERE bucket=?').bind(bucket).run();
     return existing.member;
@@ -87,6 +87,7 @@ async function changePassword(db,user,body,now,env) {
   const [result]=await db.batch([
     db.prepare('UPDATE accounts SET salt=?,verifier=?,iterations=?,changed=? WHERE member=? AND verifier=?')
       .bind(salt,verifier,rounds,now,user.id,entry.verifier),
+    db.prepare('UPDATE member_controls SET recovery=NULL,challenge=NULL,expires=NULL WHERE member=?').bind(user.id),
     db.prepare('DELETE FROM sessions WHERE member=?').bind(user.id)
   ]);
   changed(result,'Account changed. Please sign in again.');

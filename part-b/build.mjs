@@ -10,5 +10,5 @@ mkdirSync('dist/server',{recursive:true});
 mkdirSync('dist/.openai',{recursive:true});
 cpSync('drizzle','dist/.openai/drizzle',{recursive:true});
 cpSync(existsSync('.openai/hosting.json')?'.openai/hosting.json':'hosting.example.json','dist/.openai/hosting.json');
-const code=['session','accounts','notices','store','actions','http'].map(name=>read('server/'+name+'.mjs')).join('\n');
+const code=['session','accounts','operations','notices','store','actions','http'].map(name=>read('server/'+name+'.mjs')).join('\n');
 writeFileSync('dist/server/index.js','const assets = '+JSON.stringify(assets)+';\n'+code);

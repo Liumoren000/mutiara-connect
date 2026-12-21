@@ -47,7 +47,7 @@ async function seed(db, now) {
       'Compare wheelchair and walking routes with the committee. Help plan access to schools and nearby businesses.']
   ];
   const queries = examples.map(([id,title,kind,venue,zone,days,time,cap,desc]) =>
-    db.prepare("INSERT OR IGNORE INTO events VALUES(?,?,?,?,?,?,?,?,'Open',1)")
+    db.prepare("INSERT OR IGNORE INTO events VALUES(?,?,?,?,?,?,?,?,'Open',1,0)")
       .bind(id,title,kind,venue,zone,myTime(now+days*86400000).slice(0,10)+'T'+time,cap,desc));
   queries.push(db.prepare("INSERT OR IGNORE INTO tasks VALUES('arrival','bay','Set up the check-in desk','Front of house',?,'To do')")
     .bind(myTime(now+6*86400000).slice(0,10)));
@@ -76,6 +76,9 @@ async function dashboard(db, user, local, now) {
     return data;
   }
   data.user={name:user.name,role:user.role,csrf:user.csrf,since:user.created,code:user.id.slice(-10)};
+  const controls=await db.prepare('SELECT verified,recovery IS NOT NULL AS hasCode FROM member_controls WHERE member=?').bind(user.id).first();
+  data.user.verified=!!controls?.verified;
+  data.user.hasCode=!!controls?.hasCode;
   data.passes=await rows(db,'SELECT pass,event,registered,attended FROM registrations WHERE member=?',user.id);
   data.concerns=await rows(db,'SELECT id,zone,category,description,created FROM concerns '+
     (admin?'':'WHERE member=? ')+'ORDER BY created DESC',...(admin?[]:[user.id]));
@@ -87,7 +90,11 @@ async function dashboard(db, user, local, now) {
   }
   if (admin) {
     data.tasks=await rows(db,'SELECT * FROM tasks ORDER BY due,id');
-    data.members=await rows(db,'SELECT id,name,role FROM members WHERE id<>? AND id IN (SELECT member FROM accounts) ORDER BY joined DESC',user.id);
+    data.members=await rows(db,`SELECT m.id,m.name,m.role,m.joined,coalesce(c.paused,0) AS paused,c.verified
+      FROM members m JOIN accounts a ON a.member=m.id LEFT JOIN member_controls c ON c.member=m.id
+      WHERE m.id<>? ORDER BY m.joined DESC`,user.id);
+    data.audit=await rows(db,`SELECT l.id,m.name,substr(m.id,-10) AS code,l.action,l.subject,l.at
+      FROM audit_log l JOIN members m ON m.id=l.actor ORDER BY l.id DESC LIMIT 100`);
     data.roster=await rows(db,`SELECT r.event,m.name,r.registered,r.attended FROM registrations r
       JOIN members m ON m.id=r.member ORDER BY r.registered DESC`);
     data.reviews=await rows(db,'SELECT r.event,m.name,r.rating,r.note,r.updated FROM reviews r JOIN members m ON m.id=r.member ORDER BY updated DESC');

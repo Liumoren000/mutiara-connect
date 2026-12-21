@@ -44,19 +44,25 @@ A case moves from **Submitted** → **Under review** → **In progress** → **R
 | Organizer | [Manage events](https://mutiara-connect.tieqi23.workers.dev/#committee), publish notices, respond to cases, [check in attendees](https://mutiara-connect.tieqi23.workers.dev/#checkin), [assign tasks](https://mutiara-connect.tieqi23.workers.dev/#tasks), manage roles and export totals. |
 | Reviewer | Score meeting readiness, recommend changes and export [Analytics](https://mutiara-connect.tieqi23.workers.dev/#analytics) without access to the attendee roster. |
 
-**Already an organizer?** Open [Manage events](https://mutiara-connect.tieqi23.workers.dev/#committee) and sign in with your organizer account. Use [Create notice](https://mutiara-connect.tieqi23.workers.dev/#notice) to save a draft or publish an update. Open [Track feedback](https://mutiara-connect.tieqi23.workers.dev/#tracking) for the feedback queue. If the organizer menu is missing, check the role in [My account](https://mutiara-connect.tieqi23.workers.dev/#account).
+**Already an organizer?** Open the [Dashboard](https://mutiara-connect.tieqi23.workers.dev/#dashboard) and sign in with your organizer account. Use [Create notice](https://mutiara-connect.tieqi23.workers.dev/#notice) to save a draft or publish an update. Open [Track feedback](https://mutiara-connect.tieqi23.workers.dev/#tracking) for the feedback queue. If the organizer menu is missing, check the role in [My account](https://mutiara-connect.tieqi23.workers.dev/#account).
 
 **First organizer on a new installation.** Expand **Organizer setup** during registration and enter the private, single-use setup code. Existing organizers sign in normally. There is no shared administrator password.
 
 **Assign a reviewer.** Match the participant’s member code from **My account** in **Manage events → [Manage roles](https://mutiara-connect.tieqi23.workers.dev/#team)**. Select **Make reviewer**. The member must sign in again. This screen switches between Participant and Reviewer roles only.
 
+### Organizer dashboard and activity
+
+- [Dashboard](https://mutiara-connect.tieqi23.workers.dev/#dashboard) lists upcoming meetings, unresolved cases and overdue tasks. Compare booked seats against capacity and attendance against bookings. The event search updates the upcoming count for the current filters.
+- [Members](https://mutiara-connect.tieqi23.workers.dev/#team) supports name, member code, role and access filters. Organizers can pause, restore or sign out a participant or reviewer without deleting records. Organizer accounts are protected.
+- [Activity log](https://mutiara-connect.tieqi23.workers.dev/#audit) shows the last 100 successful actions recorded since the upgrade. Search by actor, member code or reference and filter by action. The log omits passwords, QR codes and feedback text.
+
 ## Run a meeting from registration to reporting
 
 Use a local installation for practice. Sign in with a separate browser profile or device for each role. Tabs in one browser profile share a session.
 
-1. **Organizer** — Create a future meeting, set capacity to two and choose **Open**. Add a task such as “Mark the accessible entrance” with an owner and due date.
+1. **Organizer** — Create a future meeting, set capacity to two, select **Rehearsal · any time** for a practice run and choose **Open**. Add a task such as “Mark the accessible entrance” with an owner and due date.
 2. **Participant** — Register once. Reload **My passes**, open the booking and select **Save QR image**.
-3. **Organizer** — Select the same meeting in **QR check-in**. Scan the pass, upload the image or enter the code, then select **Check in**. A second attempt must leave the count at one.
+3. **Organizer** — Select the same meeting in **QR check-in**. Scan the pass, upload the image or enter the code, then select **Verify pass**. Check the participant name and meeting before clicking **Confirm check-in**. A second attempt must leave the count at one.
 4. **Organizer** — Move the task to **Done** and reload the board to confirm the update persists.
 5. **Reviewer** — Choose **Review event** in **Analytics**, submit a score of 4/5 and a recommendation, then export CSV and PDF.
 
@@ -111,7 +117,9 @@ The hosted service uses a session cookie with `Secure`, `HttpOnly` and `SameSite
 
 The API checks roles and record ownership, validates inputs, binds SQL parameters and checks CSRF tokens on authenticated writes. Hosted password verification uses salted PBKDF2 and a separate server secret. Keep deployment secrets, SQLite files, setup codes and QR passes out of Git.
 
-The simulation supports changing a known password. It does not verify email ownership or send password reset links. Early check-in is allowed for demonstrations.
+In **My account**, enter your current password and generate a single-use recovery code. Store it privately. **Forgot password?** requires both the account email and the saved code. Generating another code or changing the password invalidates the previous code. Email verification is optional and needs an email provider. The portal does not send reset links.
+
+Ordinary meetings accept check-ins from 30 minutes before until two hours after the start in Malaysia time. Only explicitly marked rehearsal meetings allow early practice. Pass verification lasts two minutes. Changing the meeting, replacing an image or cancelling the picker clears the previous selection. Rejected scans do not increase attendance.
 
 ## Verify the project
 
@@ -127,12 +135,10 @@ node --test tests/core.cjs tests/views.cjs
 node cloudflare/build-dashboard.mjs
 ```
 
-The 48 automated tests cover Part A rules and views (19), the Part B service and QR handling (25), and Worker routing and access checks (4). The final command builds `cloudflare/dist/worker.mjs` locally. It does not deploy anything.
+The 54 automated tests cover Part A rules and views (19), the Part B service and QR handling (31), and Worker routing and access checks (4). The final command builds `cloudflare/dist/worker.mjs` locally. It does not deploy anything.
 
 For a device check, allow camera access and scan a pass shown on a second screen. Use a different unused pass to check the system image picker. Record user acceptance observations separately from automated results.
 
 ## Credits
 
 The maps use [Leaflet](https://leafletjs.com/) and [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The QR tools use a Project Nayuki encoder adapted from `@rc-component/qrcode` and the [jsQR](https://github.com/cozmo/jsQR) decoder. See the bundled [MIT](part-b/web/vendor/LICENSE) and [Apache 2.0](part-b/web/vendor/COPYING) licences.
-
-

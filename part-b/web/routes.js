@@ -1,11 +1,12 @@
 const links={
+  dashboard:['Dashboard',overview,'home'],audit:['Activity log',audit,'track'],recover:['Recover access',recoverAccess,'team'],
   events:['Events',events,'calendar'],event:['Event details',eventDetails,'calendar'],
   passes:['My passes',passes,'pass'],home:['Project overview',home,'home'],
   updates:['Work notices',updates,'notice'],map:['Construction map',map,'map'],
   notice:['Notice editor',noticeEditor,'notice'],feedback:['Submit feedback',feedback,'write'],tracking:['Track feedback',tracking,'track'],
   committee:['Manage events',committee,'calendar'],edit:['Event editor',edit,'write'],
   tasks:['Committee tasks',tasks,'task'],checkin:['QR check-in',checkin,'qr'],
-  analytics:['Analytics',analytics,'chart'],team:['Member roles',team,'team'],login:['Sign in',login,'team'],
+  analytics:['Analytics',analytics,'chart'],team:['Members',team,'team'],login:['Sign in',login,'team'],
   signup:['Create account',signup,'team'],account:['My account',account,'team']
 };
 const icons={
@@ -25,7 +26,7 @@ function missing() {
   main.innerHTML=empty('This item is unavailable for your account.')+button('events','Browse meetings');
 }
 function shell(key) {
-  const active=({event:'events',notice:'updates',edit:'committee',team:'committee'})[key]||key;
+  const active=({event:'events',notice:'updates',edit:'committee'})[key]||key;
   function group(label,items) {
     return `<p class="nav-label">${label}</p>`+items.map(k=>{
       const [name,,icon]=links[k];
@@ -33,7 +34,7 @@ function shell(key) {
     }).join('');
   }
   $('nav').innerHTML=group('MEETINGS',state.user?['events','passes','account']:['events','passes'])+
-    (isAdmin()?group('ORGANIZER',['committee','checkin','tasks','analytics']):canReport()?group('REVIEWER',['analytics']):'')+
+    (isAdmin()?group('ORGANIZER',['dashboard','committee','checkin','tasks','analytics','team','audit']):canReport()?group('REVIEWER',['analytics']):'')+
     group('COMMUNITY',['home','updates','map','feedback','tracking']);
   $('#place').textContent=links[key]?.[0]||'Page unavailable';
   document.title=$('#place').textContent+' | Mutiara Connect';
@@ -61,12 +62,12 @@ async function route() {
     if(state.user) sessionTimer=setTimeout(()=>{draft=null;route();},30*60*1000+1000);
     if(['login','signup'].includes(key)&&state.user){location.hash='events';return;}
     if(['login','signup'].includes(key))returnRoute=parts.slice(1).join('/')||'events';
-    if(['account','passes','feedback','tracking','committee','edit','notice','checkin','tasks','analytics','team'].includes(key)&&!state.user) {
+    if(['account','passes','feedback','tracking','committee','edit','notice','checkin','tasks','analytics','team','dashboard','audit'].includes(key)&&!state.user) {
       returnRoute=parts.join('/');key='login';
     }
     shell(key);
     if(!Object.hasOwn(links,key))missing();
-    else if((['committee','edit','notice','tasks','checkin','team'].includes(key)&&!isAdmin())||(key==='analytics'&&!canReport())) {
+    else if((['committee','edit','notice','tasks','checkin','team','dashboard','audit'].includes(key)&&!isAdmin())||(key==='analytics'&&!canReport())) {
       main.innerHTML=empty('Your role cannot open this page.')+button('events','Browse meetings');
     } else links[key][1](id);
     window.scrollTo(0,0);main.focus({preventScroll:true});

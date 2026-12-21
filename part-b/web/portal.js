@@ -85,13 +85,12 @@ function eventCard(e) {
 function events(zone) {
   if(zone && D.zones.some(z=>z.id===zone)) filter={zone,kind:'',q:''};
   const all=state.events.filter(e=>e.state!=='Draft');
-  const upcoming=all.filter(e=>e.starts>state.now && e.state==='Open');
   main.innerHTML=`<section class="event-banner">
     <div><p class="eyebrow">PENANG LRT &nbsp; / &nbsp; MUTIARA LINE</p>
     <h1>Community events</h1><p>Meet the project team, review access plans and help shape the streets around your neighbourhood.</p>
     <div class="banner-links">${button('map','Explore the map',true)}<a href="#home">About the project</a></div></div>
     <div class="rail">${train}</div></section>
-    <div class="section-head"><h2>Find a meeting</h2><span class="meta">${upcoming.length} upcoming &nbsp; · &nbsp; All times MYT</span></div>
+    <div class="section-head"><h2>Find a meeting</h2><span class="meta"><span id="upcoming" aria-live="polite"></span> upcoming &nbsp; · &nbsp; All times MYT</span></div>
     <div class="filters finder"><input type="search" id="search" placeholder="Search events or venues" aria-label="Search events" value="${esc(filter.q)}">
     <select aria-label="Neighbourhood" id="area">${chooseOptions([['','All areas'],...areaChoices],filter.zone)}</select>
     <select aria-label="Event type" id="kind">${chooseOptions([['','All formats'],...types],filter.kind)}</select>
@@ -101,6 +100,7 @@ function events(zone) {
   function draw() {
     const matches=all.filter(e=>(!filter.zone||e.zone===filter.zone)&&(!filter.kind||e.kind===filter.kind)
       && [e.title,e.venue,zoneName(e.zone),e.description].join(' ').toLowerCase().includes(filter.q.toLowerCase().trim()));
+    $('#upcoming').textContent=matches.filter(e=>e.starts>state.now&&e.state==='Open').length;
     $('#matches').innerHTML=matches.map(eventCard).join('')||empty('No matching meetings. Reset the filters to see every event.');
   }
   $('#search').oninput=e=>{filter.q=e.target.value;draw();};

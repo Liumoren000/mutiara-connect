@@ -122,7 +122,14 @@ test('Concurrent booking of last seat issues exactly one pass',async()=>{
 test('Check-in requires staff and rejects a wrong meeting, reuse and late cancellation',async()=>{
   await a.call('checkin',{event:id,pass},403);
   await org.call('checkin',{event:'walk',pass},409);
-  await org.call('checkin',{event:id,pass});
+  await org.call('checkin',{event:id,pass,preview:true},409);
+  await org.call('event',{...event,id,state:'Open',version:2,rehearsal:true});
+  const preview=await org.call('checkin',{event:id,pass,preview:true});
+  assert.equal(preview.name,'asha');
+  assert.equal((await a.state()).passes[0].attended,null);
+  await org.call('checkin',{event:id,pass},409);
+  await org.call('checkin',{event:id,pass,...preview,proof:'wrong'},409);
+  await org.call('checkin',{event:id,pass,...preview});
   await org.call('checkin',{event:id,pass},409);
   await a.call('cancel',{event:id},409);
   assert.equal((await a.state()).passes[0].attended,now);
@@ -264,4 +271,99 @@ test('Only published notices for a map area count, with inclusive start and end 
   assert.equal(ctx.noticePhase(n,n.end),'Active');
   assert.equal(ctx.noticePhase(n,'2026-12-31'),'Upcoming');
   assert.equal(ctx.noticePhase(n,'2027-01-04'),'Archived');
+});
+
+test('Organizer access controls preserve records, revoke sessions and keep the log private',async()=>{
+  const c=client('member-controls');await c.signup();
+  const code=(await c.state()).user.code;
+  const {id}=(await org.state()).members.find(m=>m.id.endsWith(code));
+  await c.call('role',{id,operation:'restore'},403);
+  await org.call('role',{id,operation:'revoke'});
+  assert.ok(!(await c.state()).user);
+  await c.login();
+  await org.call('role',{id,operation:'pause'});
+  assert.ok(!(await c.state()).user);await c.call('login',c.credentials,401);
+  await org.call('role',{id,operation:'restore'});await c.login();
+  const log=(await org.state()).audit;
+  assert.ok(log.some(x=>x.subject===code&&x.action==='pause'));
+  for(const value of [pass,c.credentials.password,c.credentials.email])assert.ok(!JSON.stringify(log).includes(value));
+  for(const client of [guest,c,reviewer])assert.ok(!('audit' in await client.state()));
+  await org.call('role',{id:'legacy',operation:'pause'},403);
+});
+test('Recovery codes rotate, work only once and invalidate all other sessions',async()=>{
+  const c=client('rescue');await c.signup();
+  const {password:current,email}=c.credentials,next=crypto.randomUUID();
+  await c.call('recovery-code',{current:next},403);
+  const first=await c.call('recovery-code',{current}),last=await c.call('recovery-code',{current});
+  assert.equal((await c.state()).user.hasCode,true);
+  await guest.call('recover',{email,next,...first},400);
+  await guest.call('recover',{email,next,...last});
+  await guest.call('recover',{email,next,...last},400);
+  assert.ok(!(await c.state()).user);
+  await c.call('login',c.credentials,401);await c.call('login',{email,password:next});
+  assert.equal((await c.state()).user.hasCode,false);
+});
+test('Email confirmation uses a mocked inbox, expires and can only be redeemed once',async()=>{
+  const c=client('mail');await c.signup();await c.call('verify-email',{},503);
+  const original=globalThis.fetch,at=now;let code;
+  env.RESEND_API_KEY='test';env.MAIL_FROM='test@example.test';
+  try {
+    globalThis.fetch=async(url,opts)=>{
+      assert.equal(url,'https://api.resend.com/emails');
+      const payload=JSON.parse(opts.body);assert.deepEqual(payload.to,[c.credentials.email]);
+      code=payload.text.split(' ')[1];return new Response('{}');
+    };
+    await c.call('verify-email',{});now+=600001;
+    await c.call('verify-email',{code},409);await c.call('verify-email',{});
+    await c.call('verify-email',{code});await c.call('verify-email',{code},409);
+    assert.ok((await c.state()).user.verified);
+  } finally {globalThis.fetch=original;now=at;delete env.RESEND_API_KEY;delete env.MAIL_FROM;}
+});
+test('A cancelled, broken, oversized or superseded scan cannot restore a previous pass',async()=>{
+  const field={value:pass},upload={},video={isConnected:true},camera={},info={};
+  const ctx={window:{},clearTimeout,setTimeout,$:s=>({'#checkin':{elements:{pass:field}},'#upload':upload,'#video':video,'#camera':camera,'#scan-info':info})[s]};
+  vm.runInNewContext(readFileSync('web/passes.js','utf8'),ctx);ctx.setupScanner();
+  ctx.createImageBitmap=async f=>{if(f.bad)throw Error();return {close(){},value:f.value};};
+  ctx.decodeFrame=async img=>img.value;
+  const read=file=>upload.onchange({target:{files:[file]}});
+  for(const invalid of [{bad:true},{value:'foreign'},{size:8000001}]){
+    await read({value:pass});assert.equal(field.value,pass);await read(invalid);assert.equal(field.value,'');
+  }
+  await read({value:pass});upload.oncancel();assert.equal(field.value,'');
+  let resolve;
+  const slow=read({value:new Promise(done=>resolve=done)});
+  await read({bad:true});resolve(pass);await slow;assert.equal(field.value,'');
+  await read({value:pass});await camera.onclick();assert.equal(field.value,'');
+});
+test('Normal check-in enforces the start window, confirmation timeout and version changes',async()=>{
+  await org.login();await a.login();
+  const meeting={...event,starts:new Date(now+28800000+3600000).toISOString().slice(0,16),state:'Open'};
+  const {id}=await org.call('event',meeting);
+  const data={event:id,...await a.call('register',{event:id})},preview={...data,preview:true};
+  await org.call('checkin',preview,409);
+  const saved=now;
+  try{
+    now=Date.parse(meeting.starts+':00+08:00')-1800000;await org.login();
+    const ticket=await org.call('checkin',preview);
+    now+=120001;await org.call('checkin',{...data,...ticket},409);
+    const second=await org.call('checkin',preview);
+    await org.call('event',{...meeting,id,version:1,title:'Renamed meeting'});
+    await org.call('checkin',{...data,...second},409);
+    now+=3*3600000;await org.login();await org.call('checkin',preview,409);
+  }finally{now=saved;}
+});
+
+test('Optional classroom provisioning runs once and never creates another organizer',async()=>{
+  const store=openDB(),p=client('demo-student'),r=client('demo-reviewer');
+  const settings={...env,DB:store,CLASSROOM_SETUP:JSON.stringify({Participant:p.credentials,Reviewer:r.credentials})};
+  try{
+    const visitor=client('visitor',settings);
+    for(let i=0;i<2;i++)assert.equal((await visitor.state()).events.length,5);
+    assert.equal(store.prepare("SELECT count(*) AS n FROM members WHERE role='Organizer'").first().n,0);
+    for(const [person,role] of [[p,'Participant'],[r,'Reviewer']]){
+      const c=client('session',settings);
+      await c.call('login',person.credentials);
+      assert.equal((await c.state()).user.role,role);
+    }
+  }finally{store.close();}
 });

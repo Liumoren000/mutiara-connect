@@ -27,11 +27,12 @@ async function mutate(db, user, action, b, now) {
   }
   if (action==='role') {
     requireRole(user,'Organizer');
+    if (b.operation) return manageMember(db,user,b,now);
     const role=choose(b.role,['Participant','Reviewer']);
     const id=textField(b.id,80);
     const [result]=await db.batch([
       db.prepare("UPDATE members SET role=? WHERE id=? AND role!='Organizer' AND role<>?").bind(role,id,role),
-      db.prepare("DELETE FROM sessions WHERE member=? AND EXISTS(SELECT 1 FROM members WHERE id=? AND role=?)").bind(id,id,role)
+      db.prepare("DELETE FROM sessions WHERE member=? AND EXISTS(SELECT 1 FROM members WHERE id=? AND role=?) AND changes()>0").bind(id,id,role)
     ]);
     changed(result,'Choose an eligible member and a different role.');
     return {};
@@ -41,17 +42,17 @@ async function mutate(db, user, action, b, now) {
     const draft = choose(b.state,['Draft','Open','Closed']);
     const cap=numberIn(b.capacity,1,5000);
     const fields=[textField(b.title,90,3),choose(b.kind,kinds),textField(b.venue,120),
-      choose(b.zone,zones),dateField(b.starts),cap,textField(b.description,1200,10),draft];
+      choose(b.zone,zones),dateField(b.starts),cap,textField(b.description,1200,10),draft,b.rehearsal===true?1:0];
     if (draft==='Open' && b.starts<=myTime(now)) fail(400,'Choose a future start time to open registration.');
     const id=b.id?textField(b.id,40):token(8);
     if (b.id) {
       const result=await db.prepare(`UPDATE events SET title=?,kind=?,venue=?,zone=?,starts=?,capacity=?,
-        description=?,state=?,version=version+1 WHERE id=? AND version=?
+        description=?,state=?,rehearsal=?,version=version+1 WHERE id=? AND version=?
         AND (SELECT count(*) FROM registrations WHERE event=?)<=?`)
         .bind(...fields,id,numberIn(b.version,1,1e9),id,draft==='Draft'?0:cap).run();
       changed(result,'Refresh the event. Check its capacity and keep events with bookings published.');
     } else {
-      await db.prepare('INSERT INTO events VALUES(?,?,?,?,?,?,?,?,?,1)').bind(id,...fields).run();
+      await db.prepare('INSERT INTO events(id,title,kind,venue,zone,starts,capacity,description,state,rehearsal,version) VALUES(?,?,?,?,?,?,?,?,?,?,1)').bind(id,...fields).run();
     }
     return {id};
   }
@@ -85,10 +86,20 @@ async function mutate(db, user, action, b, now) {
   if (action==='checkin') {
     const pass=textField(b.pass,27,27).toUpperCase();
     if (!/^MC-[A-F0-9]{24}$/.test(pass)) fail(400,'Use the full QR pass code.');
+    const person=await db.prepare(`SELECT m.name,m.id FROM members m JOIN registrations r ON m.id=r.member
+      WHERE r.pass=? AND r.event=? AND r.attended IS NULL`).bind(pass,id).first();
+    if(!person || event.state==='Draft') fail(409,'This pass was already used, cancelled or issued for another event.');
+    const start=Date.parse(event.starts+':00+08:00');
+    if(!event.rehearsal && (now<start-1800000 || now>start+7200000))
+      fail(409,'Check-in runs from 30 minutes before the start until two hours after it.');
+    const proof=at=>hash(JSON.stringify([user.csrf,pass,id,event.version,person.id,at]));
+    if(b.preview===true) return {name:person.name,title:event.title,at:now,proof:await proof(now)};
+    if(!Number.isSafeInteger(b.at)||b.at>now||now-b.at>120000||b.proof!==await proof(b.at))
+      fail(409,'Verify this pass again before confirming.');
     const result=await db.prepare(`UPDATE registrations SET attended=?,checked_by=?
-      WHERE pass=? AND event=? AND attended IS NULL`).bind(now,user.id,pass,id).run();
-    changed(result,'This pass was already used, cancelled or issued for another event.');
-    const person=await db.prepare('SELECT name FROM members JOIN registrations ON members.id=registrations.member WHERE pass=?').bind(pass).first();
+      WHERE pass=? AND event=? AND member=? AND attended IS NULL
+      AND EXISTS(SELECT 1 FROM events WHERE id=? AND version=?)`).bind(now,user.id,pass,id,person.id,id,event.version).run();
+    changed(result,'Pass or meeting changed. Verify the pass again.');
     return {name:person.name};
   }
   if (action==='task') {
